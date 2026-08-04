@@ -1,8 +1,9 @@
 mod ipc_client;
 
 use carry_core::{
-    ClientMessage, LaunchRequest, Provider, RestartPolicy, ServerMessage, Session, SessionId,
-    SessionState, Visibility, WorkUnit, WorkUnitId,
+    CheckState, ClientMessage, LaunchRequest, LayoutNode, PaneId, Provider, PullRequestContext,
+    RestartPolicy, ReviewState, ServerMessage, Session, SessionId, SessionState, Visibility,
+    WorkUnit, WorkUnitId,
 };
 use chrono::Utc;
 use ghostty_vt::Rgb;
@@ -25,6 +26,7 @@ use std::sync::Arc;
 use std::{
     borrow::Cow,
     collections::HashSet,
+    path::PathBuf,
     time::{Duration, Instant},
 };
 
@@ -87,6 +89,7 @@ impl CarryWorkspace {
         ipc: IpcClient,
         startup_error: Option<String>,
         requested_session: Option<SessionId>,
+        demo: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -143,7 +146,7 @@ impl CarryWorkspace {
         });
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
-        Self {
+        let mut workspace = Self {
             ipc,
             work_units: Vec::new(),
             sessions: Vec::new(),
@@ -161,7 +164,139 @@ impl CarryWorkspace {
             requested_session,
             focus_handle,
             last_workspace_refresh: Instant::now(),
+        };
+        if demo {
+            workspace.load_demo(cx);
         }
+        workspace
+    }
+
+    fn load_demo(&mut self, cx: &mut Context<Self>) {
+        let now = Utc::now();
+        let unit_id = WorkUnitId::new();
+        let focus_id = SessionId::new();
+        let server_id = SessionId::new();
+        let tests_id = SessionId::new();
+        let recent_ids = [SessionId::new(), SessionId::new(), SessionId::new()];
+        let root = PathBuf::from("~/work/sample-project");
+
+        self.work_units = vec![WorkUnit {
+            id: unit_id,
+            title: "sample-project".into(),
+            repository_root: Some(root.clone()),
+            worktree_root: root.clone(),
+            branch: Some("feature/persistent-agents".into()),
+            dirty_files: 3,
+            pull_request: Some(PullRequestContext {
+                number: 42,
+                url: "https://example.com/sample-project/pull/42".into(),
+                title: "Keep agent sessions alive".into(),
+                checks: CheckState::Passing,
+                review: ReviewState::Approved,
+                mergeable: Some(true),
+                refreshed_at: now,
+            }),
+            session_ids: vec![focus_id, server_id, tests_id]
+                .into_iter()
+                .chain(recent_ids)
+                .collect(),
+            layout: LayoutNode::Empty,
+            memory_refs: Vec::new(),
+            last_focused_at: now,
+            pinned: true,
+        }];
+
+        self.sessions = vec![
+            demo_session(
+                focus_id,
+                unit_id,
+                Provider::Codex,
+                "Approve release plan",
+                root.clone(),
+                SessionState::WaitingApproval,
+                Visibility::Focus,
+                RestartPolicy::ResumeOnLogin,
+                "Release plan is ready for approval",
+                now - chrono::Duration::minutes(4),
+            ),
+            demo_session(
+                server_id,
+                unit_id,
+                Provider::Generic,
+                "dev server :5173",
+                root.clone(),
+                SessionState::Running,
+                Visibility::Utility,
+                RestartPolicy::RestartOnFailure {
+                    max_attempts: 3,
+                    backoff_ms: 1_000,
+                },
+                "Ready in 284 ms\nLocal: http://localhost:5173/",
+                now - chrono::Duration::minutes(38),
+            ),
+            demo_session(
+                tests_id,
+                unit_id,
+                Provider::Generic,
+                "tests",
+                root.clone(),
+                SessionState::Running,
+                Visibility::Utility,
+                RestartPolicy::Never,
+                "84 passed · watching for changes",
+                now - chrono::Duration::minutes(12),
+            ),
+            demo_session(
+                recent_ids[0],
+                unit_id,
+                Provider::Claude,
+                "Verify restore behavior",
+                root.clone(),
+                SessionState::CompletedUnseen,
+                Visibility::Detached,
+                RestartPolicy::ResumeOnLogin,
+                "Restore verification completed",
+                now - chrono::Duration::hours(2),
+            ),
+            demo_session(
+                recent_ids[1],
+                unit_id,
+                Provider::Codex,
+                "Refine keyboard navigation",
+                root.clone(),
+                SessionState::Idle,
+                Visibility::Detached,
+                RestartPolicy::Never,
+                "Keyboard pass completed",
+                now - chrono::Duration::hours(5),
+            ),
+            demo_session(
+                recent_ids[2],
+                unit_id,
+                Provider::Generic,
+                "lazygit",
+                root,
+                SessionState::Stopped,
+                Visibility::Detached,
+                RestartPolicy::Never,
+                "Exited successfully",
+                now - chrono::Duration::days(1),
+            ),
+        ];
+
+        self.selected_work_unit = Some(unit_id);
+        self.selected_session = Some(focus_id);
+        *self.input_session.write() = Some(focus_id);
+        self.collapsed.insert(tests_id);
+        self.workspace_loaded = true;
+        self.disconnected = false;
+        self.reentry_visible = true;
+        self.terminal.update(cx, |terminal, cx| {
+            terminal.queue_output_bytes(
+                b"\x1b[2J\x1b[H\x1b[38;2;116;173;232m\xe2\x97\x8f\x1b[0m Resumed release preparation\r\n\r\n\x1b[38;2;171;178;191mI verified the persistent session handoff and restart policy.\r\nThe daemon stayed active while the workspace window was closed.\r\n\r\n\x1b[38;2;161;193;129m\xe2\x9c\x93\x1b[0m  terminal geometry restored\r\n\x1b[38;2;161;193;129m\xe2\x9c\x93\x1b[0m  background services reattached\r\n\x1b[38;2;161;193;129m\xe2\x9c\x93\x1b[0m  keyboard focus returned to the active prompt\r\n\r\n\x1b[38;2;222;193;132m!\x1b[0m  Release approval is the only remaining action.\r\n\r\nApprove the sample release plan?\r\n\r\n\x1b[38;2;116;173;232m\xe2\x80\xba\x1b[0m ",
+                cx,
+            )
+        });
     }
 
     fn start_polling(entity: Entity<Self>, window: &mut Window, cx: &mut App) {
@@ -1047,6 +1182,39 @@ fn palette_row(label: &'static str, shortcut: &'static str) -> impl IntoElement 
         )
 }
 
+#[allow(clippy::too_many_arguments)]
+fn demo_session(
+    id: SessionId,
+    work_unit_id: WorkUnitId,
+    provider: Provider,
+    label: &str,
+    cwd: PathBuf,
+    state: SessionState,
+    visibility: Visibility,
+    restart_policy: RestartPolicy,
+    summary: &str,
+    last_state_change: chrono::DateTime<Utc>,
+) -> Session {
+    Session {
+        id,
+        work_unit_id,
+        parent_session_id: None,
+        provider,
+        label: label.into(),
+        command: Vec::new(),
+        profile: None,
+        cwd,
+        process: None,
+        conversation_id: None,
+        terminal_id: PaneId::new(),
+        restart_policy,
+        state,
+        visibility,
+        last_summary: Some(summary.into()),
+        last_state_change,
+    }
+}
+
 fn human_elapsed(time: chrono::DateTime<Utc>) -> String {
     let seconds = (Utc::now() - time).num_seconds().max(0);
     if seconds < 60 {
@@ -1059,9 +1227,9 @@ fn human_elapsed(time: chrono::DateTime<Utc>) -> String {
 }
 
 fn main() {
-    let requested_session = std::env::args()
-        .skip(1)
-        .collect::<Vec<_>>()
+    let arguments = std::env::args().skip(1).collect::<Vec<_>>();
+    let demo = arguments.iter().any(|argument| argument == "--demo");
+    let requested_session = arguments
         .windows(2)
         .find(|pair| pair[0] == "--session")
         .and_then(|pair| pair[1].parse().ok());
@@ -1111,12 +1279,23 @@ fn main() {
                     ..Default::default()
                 };
                 cx.open_window(options, |window, cx| {
-                    let (ipc, startup_error) = match IpcClient::connect_or_launch_default() {
-                        Ok(ipc) => (ipc, None),
-                        Err(error) => (IpcClient::disconnected(), Some(format!("{error:#}"))),
+                    let (ipc, startup_error) = if demo {
+                        (IpcClient::disconnected(), None)
+                    } else {
+                        match IpcClient::connect_or_launch_default() {
+                            Ok(ipc) => (ipc, None),
+                            Err(error) => (IpcClient::disconnected(), Some(format!("{error:#}"))),
+                        }
                     };
                     let workspace = cx.new(|cx| {
-                        CarryWorkspace::new(ipc, startup_error, requested_session, window, cx)
+                        CarryWorkspace::new(
+                            ipc,
+                            startup_error,
+                            requested_session,
+                            demo,
+                            window,
+                            cx,
+                        )
                     });
                     CarryWorkspace::start_polling(workspace.clone(), window, cx);
                     cx.new(|cx| Root::new(workspace, window, cx))

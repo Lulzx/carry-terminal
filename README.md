@@ -29,10 +29,10 @@ state, and saved layout. The application window is only a view into that workspa
 workspace itself belongs to `carryd` and continues running when the window disappears.
 
 <p align="center">
-  <img src="docs/assets/carry-workspace.svg" width="100%" alt="Carry workspace showing the attention rail, focus terminal, and utility dock">
+  <img src="docs/assets/carry-workspace.png" width="100%" alt="Carry showing a sample session that needs approval, a focused agent terminal, and persistent utility panes">
 </p>
 
-<p align="center"><sub>The interface model: attention on the left, work in the center, supporting processes on the right.</sub></p>
+<p align="center"><sub>Attention on the left. The active agent in the center. Persistent processes on the right.</sub></p>
 
 ## Why Carry exists
 
@@ -233,6 +233,9 @@ swift build --package-path native/carry-menu
 
 # Release bundle and ad-hoc local signature
 ./scripts/build-app.sh
+
+# Open the real UI with synthetic, privacy-safe sample sessions
+target/Carry.app/Contents/MacOS/carry --demo
 
 # Validate the bundle
 codesign --verify --deep --strict --verbose=2 target/Carry.app
