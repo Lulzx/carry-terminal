@@ -1,0 +1,3 @@
+[env]
+ZIG = { value = "scripts/zig-0.14-wrapper.sh", relative = true }
+MACOSX_DEPLOYMENT_TARGET = "14.0"

@@ -1,0 +1,83 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -6,1 +6,1 @@
+-gpui = { git = "https://github.com/zed-industries/zed", package = "gpui" }
++gpui = { path = "../zed/crates/gpui", package = "gpui" }
+--- a/crates/gpui_ghostty_terminal/src/view/mod.rs
++++ b/crates/gpui_ghostty_terminal/src/view/mod.rs
+@@ -190,20 +190,34 @@
+ }
+ 
+ type TerminalSendFn = dyn Fn(&[u8]) + Send + Sync + 'static;
++type TerminalResizeFn = dyn Fn(u16, u16) + Send + Sync + 'static;
+ 
+ pub struct TerminalInput {
+     send: Box<TerminalSendFn>,
++    resize: Option<Box<TerminalResizeFn>>,
+ }
+ 
+ impl TerminalInput {
+     pub fn new(send: impl Fn(&[u8]) + Send + Sync + 'static) -> Self {
+         Self {
+             send: Box::new(send),
++            resize: None,
+         }
++    }
++
++    pub fn with_resize(mut self, resize: impl Fn(u16, u16) + Send + Sync + 'static) -> Self {
++        self.resize = Some(Box::new(resize));
++        self
+     }
+ 
+     pub fn send(&self, bytes: &[u8]) {
+         (self.send)(bytes);
++    }
++
++    fn send_resize(&self, cols: u16, rows: u16) {
++        if let Some(resize) = self.resize.as_ref() {
++            resize(cols, rows);
++        }
+     }
+ }
+ 
+@@ -310,6 +324,15 @@
+         .with_refreshed_viewport()
+     }
+ 
++    pub fn with_font(mut self, font: gpui::Font) -> Self {
++        self.font = font;
++        self
++    }
++
++    pub fn terminal_size(&self) -> (u16, u16) {
++        (self.session.cols(), self.session.rows())
++    }
++
+     fn utf16_len(s: &str) -> usize {
+         s.chars().map(|ch| ch.len_utf16()).sum()
+     }
+@@ -1570,6 +1593,24 @@
+     ) -> Self::PrepaintState {
+         let mut style = window.text_style();
+         let font = { self.view.read(cx).font.clone() };
++        if let Some((cell_width, cell_height)) = cell_metrics(window, &font) {
++            let cols = (f32::from(bounds.size.width) / cell_width)
++                .floor()
++                .clamp(2.0, f32::from(u16::MAX)) as u16;
++            let rows = (f32::from(bounds.size.height) / cell_height)
++                .floor()
++                .clamp(1.0, f32::from(u16::MAX)) as u16;
++            self.view.update(cx, |view, _cx| {
++                if view.session.cols() != cols || view.session.rows() != rows {
++                    let _ = view.session.resize(cols, rows);
++                    view.sync_viewport_scroll_tracking();
++                    view.pending_refresh = true;
++                    if let Some(input) = view.input.as_ref() {
++                        input.send_resize(cols, rows);
++                    }
++                }
++            });
++        }
+         style.font_family = font.family.clone();
+         style.font_features = crate::default_terminal_font_features();
+         style.font_fallbacks = font.fallbacks.clone();

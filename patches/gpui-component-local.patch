@@ -1,0 +1,5 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -29,1 +29,1 @@
+-gpui = { git = "https://github.com/zed-industries/zed" }
++gpui = { path = "../zed/crates/gpui" }

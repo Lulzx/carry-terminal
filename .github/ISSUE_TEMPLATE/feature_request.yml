@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose a focused improvement to Carry
+title: "idea: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Workflow problem
+      description: Describe the interruption, context loss, or restore failure—not just a component.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Process and persistence boundaries
+      description: What should happen on detach, UI quit, daemon failure, and reboot?

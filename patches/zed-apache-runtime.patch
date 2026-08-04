@@ -1,0 +1,32 @@
+--- a/crates/sum_tree/Cargo.toml
++++ b/crates/sum_tree/Cargo.toml
+@@ -17,7 +17,6 @@
+ arrayvec = "0.7.1"
+ rayon.workspace = true
+ log.workspace = true
+-ztracing.workspace = true
+ tracing.workspace = true
+
+ [dev-dependencies]
+--- a/crates/sum_tree/src/sum_tree.rs
++++ b/crates/sum_tree/src/sum_tree.rs
+@@ -8,7 +8,7 @@
+ use std::mem;
+ use std::{cmp::Ordering, fmt, iter::FromIterator, sync::Arc};
+ pub use tree_map::{MapSeekTarget, TreeMap, TreeSet};
+-use ztracing::instrument;
++use tracing::instrument;
+
+ #[cfg(test)]
+ pub const TREE_BASE: usize = 2;
+--- a/crates/sum_tree/src/cursor.rs
++++ b/crates/sum_tree/src/cursor.rs
+@@ -1,7 +1,7 @@
+ use super::*;
+ use arrayvec::ArrayVec;
+ use std::{cmp::Ordering, mem, sync::Arc};
+-use ztracing::instrument;
++use tracing::instrument;
+
+ #[derive(Clone)]
+ struct StackEntry<'a, T: Item, D> {

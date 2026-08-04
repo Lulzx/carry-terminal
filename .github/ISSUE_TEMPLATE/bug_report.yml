@@ -1,0 +1,49 @@
+name: Bug report
+description: Report reproducible incorrect behavior in Carry
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove credentials, real transcripts, and private paths before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: Carry revision
+      placeholder: Commit SHA or release
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: macOS version, architecture, Xcode version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction
+      description: Use fictional sample-project data.
+      placeholder: "1. Launch…\n2. Detach…\n3. Observe…"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed secrets, private paths, and real terminal/provider data.
+          required: true
