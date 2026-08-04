@@ -12,7 +12,6 @@ back to the exact work that needs you.
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-282c33?style=flat-square&logo=apple&logoColor=white)](#requirements)
 [![Rust 1.92](https://img.shields.io/badge/Rust-1.92-282c33?style=flat-square&logo=rust&logoColor=white)](rust-toolchain.toml)
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-282c33?style=flat-square)](LICENSE)
-[![CI](https://github.com/Lulzx/carry-terminal/actions/workflows/ci.yml/badge.svg)](https://github.com/Lulzx/carry-terminal/actions/workflows/ci.yml)
 [![Developer preview](https://img.shields.io/badge/status-developer_preview-74ADE8?style=flat-square&labelColor=282c33)](#project-status)
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Keyboard](#keyboard-first-by-default) · [Architecture](docs/architecture.md)
